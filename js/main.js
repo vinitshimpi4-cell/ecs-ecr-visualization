@@ -1,0 +1,30 @@
+const $=s=>document.querySelector(s);
+let cur=0,tab='mod',mode='b',view='both',lit=-1,sumLit=-1;const done=new Set();
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const cap=t=>{$('#cap').innerHTML=t};
+function addLog(l){const e=$('#logs');e.textContent+=l+'\n';e.scrollTop=1e9}
+async function logs(lines,t){for(const l of lines){addLog(l);if(!await sleep(450,t))return}}
+async function run(steps,t,hook){for(let i=0;i<steps.length;i++){const [e,r,n,tx,s,lg]=steps[i];hook&&hook(i,steps.length);hl(n.split(','));cap('<b>Step '+(i+1)+'/'+steps.length+':</b> '+tx);if(s)setStatus(s);if(lg)logs(lg,t);
+if(e){if(!await move(e,r,t))return false}else if(!await sleep(2400,t))return false;if(!await sleep(150,t))return false}return true}
+async function term(m,t){const T=$('#term');T.textContent='';for(const [c,o] of m.c){T.textContent+='ubuntu@ec2:~$ ';for(let k=0;k<c.length;k+=5){T.textContent+=c.slice(k,k+5);if(!await sleep(25,t))return}T.textContent+='\n';await sleep(300,t);if(o)T.textContent+=o+'\n';T.scrollTop=1e9}}
+function applyLit(){document.querySelectorAll('.hood li').forEach((li,j)=>li.classList.toggle('lit',j<lit))}
+async function playMod(i){const t=++A.tok;A.paused=false;const m=M[i];lit=0;applyLit();$('#term').textContent='';setStatus('-');term(m,t);
+const ok=await run(m.s,t,(k,n)=>{lit=Math.ceil((k+1)*m.i.length/n);applyLit()});if(ok){done.add(i);lit=m.i.length;applyLit();nav();cap('<b>Done:</b> '+m.o)}}
+async function playFull(){const t=++A.tok;A.paused=false;$('#logs').textContent='';setStatus('-');tab='sum';render();
+const ok=await run(FULL,t,(k,n)=>{sumLit=Math.floor(k*SUM.length/n);document.querySelectorAll('.flow li').forEach((li,j)=>li.classList.toggle('lit',j<=sumLit))});if(ok){cap('<b>Complete:</b> GitHub -> EC2 -> Docker -> ECR -> ECS -> Fargate -> container -> Public IP -> Browser. CloudWatch collects the logs.');document.querySelectorAll('.flow li').forEach(li=>li.classList.add('lit'))}}
+function reset(){A.tok++;A.paused=false;hl([]);setStatus('-');$('#term').textContent='';$('#logs').textContent='';lit=-1;sumLit=-1;applyLit();document.querySelectorAll('.flow li').forEach(li=>li.classList.remove('lit'));cap('Reset. Click a component or pick a module.')}
+function go(i){if(i>=M.length){tab='sum';render();return}if(i<0)return;cur=i;tab='mod';render();nav();playMod(i)}
+const CT=[['Start Full Architecture Animation',playFull,'pri'],['Pause',()=>{A.paused=true}],['Resume',()=>{A.paused=false}],['Reset',reset],['◀ Previous',()=>go(cur-1)],['Next ▶',()=>go(cur+1)],['Replay Animation',()=>playMod(cur)],['Show Internal Process',()=>{view=view==='i'?'both':'i';render()},'vi'],['Show External Process',()=>{view=view==='e'?'both':'e';render()},'ve'],['Beginner Explanation',()=>{mode='b';render()},'mb'],['Technical Explanation',()=>{mode='x';render()},'mx']];
+CT.forEach(([l,f,c])=>{const b=document.createElement('button');b.textContent=l;b.className=c||'';b.dataset.k=c||'';b.onclick=f;$('#ctl').appendChild(b)});
+function nav(){const n=$('#nav');n.innerHTML='';M.forEach((m,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+m.t;b.className=(i===cur&&tab==='mod'?'cur ':'')+(done.has(i)?'dn':'');b.onclick=()=>go(i);n.appendChild(b)});$('#pbar').style.width=done.size/M.length*100+'%';$('#ptxt').textContent=done.size+' of '+M.length+' modules completed'}
+function tdJson(){const g=id=>$(id).value;$('#wj').textContent=JSON.stringify({family:'node-todo-task',requiresCompatibilities:['FARGATE'],operatingSystemFamily:'LINUX',cpu:g('#w1')*1024+'',memory:g('#w2')*1024+'',executionRoleArn:'ecsTaskExecutionRole',containerDefinitions:[{name:'node-todo',image:g('#w3'),portMappings:[{containerPort:+g('#w4')}]}]},null,2)}
+function render(){document.querySelectorAll('#ctl button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('act',(k==='vi'&&view==='i')||(k==='ve'&&view==='e')||(k==='mb'&&mode==='b')||(k==='mx'&&mode==='x'))});
+$('#tabs').innerHTML='';[['mod','Module'],['gl','Glossary'],['ts','Troubleshooting'],['sum','Summary']].forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.className=tab===k?'act':'';b.onclick=()=>{tab=k;render();nav()};$('#tabs').appendChild(b)});
+const v=$('#view');
+if(tab==='mod'){const m=M[cur];v.innerHTML=`<h2>Step ${cur+1}: ${m.t}</h2><p>${mode==='b'?m.b:m.x}</p><details><summary>${mode==='b'?'Technical details':'Beginner explanation'}</summary><p>${mode==='b'?m.x:m.b}</p></details>${m.ex||''}<h3>Commands</h3>${m.c.map(([c,o,w])=>`<div class="cmd">$ ${esc(c)}<p>${w}</p></div>`).join('')}<h3>Under the hood</h3><div class="hood ${view==='both'?'':view}"><div class="E"><b>External process</b><p>${m.e}</p></div><div class="I"><b>Internal process</b><ol>${m.i.map(x=>'<li>'+x+'</li>').join('')}</ol></div></div><div class="out"><b>Learning outcome:</b> ${m.o}</div><button class="pri" onclick="go(cur+1)">Next step ▶</button>`;applyLit();if(m.ex&&m.ex.includes('w1')){['#w1','#w2','#w3','#w4'].forEach(i=>$(i).oninput=tdJson);tdJson()}}
+else if(tab==='gl')v.innerHTML='<table>'+GL.map(([a,b])=>`<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')+'</table>';
+else if(tab==='ts')v.innerHTML=TS.map((x,i)=>`<details><summary>${i+1}. ${x[0]}</summary><p><b>Why:</b> ${x[1]}</p><p><b>Identify:</b> ${x[2]}</p><p><b>Fix:</b> ${x[3]}</p><div class="cmd">$ ${esc(x[4])}</div></details>`).join('');
+else v.innerHTML=`<p>The whole journey in one pass. CloudWatch watches the running container.</p><ol class="flow">${SUM.map(s=>'<li>'+s+'</li>').join('')}</ol><button class="pri" onclick="playFull()">▶ Animate whole architecture</button>`}
+function modal(k){const c=CMP[k];hl([k]);$('#mb').innerHTML=`<h2>${c[0]}</h2>${['What it is','Why we need it','Internally','Externally','Real-world example','If it is missing'].map((l,i)=>`<p><b>${l}:</b> ${c[i+1]}</p>`).join('')}`;$('#modal').hidden=false;$('#mx').focus()}
+$('#mx').onclick=()=>{$('#modal').hidden=true;hl([])};$('#modal').onclick=e=>{if(e.target.id==='modal')$('#mx').click()};
+drawSvg(modal);nav();render();
